@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { barreOf, chordByName, chords, stringFrequencies } from "../../shared/chords.ts";
+import {
+  addLine,
+  addWords,
+  clearChord,
+  createSong,
+  loadLibrary,
+  placeChord,
+  placedChords,
+  removeLine,
+  replaceWord,
+  saveLibrary,
+  setBpm,
+  type Store,
+} from "./song.ts";
+
+function memoryStore(): Store {
+  const map = new Map<string, string>();
+  return {
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => {
+      map.set(key, value);
+    },
+  };
+}
+
+test("chord shapes are playable and unique", () => {
+  const names = new Set<string>();
+  for (const chord of chords) {
+    assert.equal(chord.frets.length, 6);
+    assert.equal(names.has(chord.name), false);
+    names.add(chord.name);
+    const sounding = chord.frets.filter((fret) => fret >= 0);
+    assert.ok(sounding.length >= 3);
+    for (const fret of chord.frets) assert.ok(fret >= -1 && fret <= 12);
+  }
+});
+
+test("C major rings the open shape", () => {
+  const chord = chordByName("C");
+  assert.ok(chord);
+  const notes = stringFrequencies(chord.frets);
+  assert.equal(notes.length, 5);
+  assert.ok(Math.abs(notes[0] - 130.81) < 0.05);
+  assert.ok(Math.abs(notes[2] - 195.9977) < 0.01);
+});
+
+test("barre spans the finger, not an open string in the middle", () => {
+  const f = chordByName("F");
+  const b7 = chordByName("B7");
+  const c = chordByName("C");
+  assert.ok(f && b7 && c);
+  assert.deepEqual(barreOf(f.frets), { from: 0, to: 5, fret: 1 });
+  assert.equal(barreOf(b7.frets), null);
+  assert.equal(barreOf(c.frets), null);
+});
+
+test("words keep the chord on the same index", () => {
+  const fresh = createSong();
+  const lineId = fresh.lines[0].id;
+  const withWords = addWords(fresh, lineId, ["hoje", "eu", "vou"]);
+  const marked = placeChord(withWords, lineId, 1, "G");
+  assert.equal(marked.lines[0].segments[1].chord, "G");
+  const edited = replaceWord(marked, lineId, 1, "a gente");
+  assert.equal(edited.lines[0].segments[1].word, "a");
+  assert.equal(edited.lines[0].segments[1].chord, "G");
+  assert.equal(edited.lines[0].segments[2].word, "gente");
+  assert.equal(edited.lines[0].segments[2].chord, null);
+  const cleared = clearChord(edited, lineId, 1);
+  assert.deepEqual(
+    placedChords(cleared).map((item) => item.name),
+    [],
+  );
+});
+
+test("playback order follows the page", () => {
+  let song = createSong();
+  const first = song.lines[0].id;
+  song = addWords(song, first, ["hoje"]);
+  song = placeChord(song, first, 0, "C");
+  song = addLine(song);
+  const second = song.lines[1].id;
+  song = addWords(song, second, ["vou", "embora"]);
+  song = placeChord(song, second, 1, "Am");
+  assert.deepEqual(
+    placedChords(song).map((item) => item.name),
+    ["C", "Am"],
+  );
+});
+
+test("the last line stays, and junk storage starts clean", () => {
+  const song = createSong();
+  const emptied = removeLine(song, song.lines[0].id);
+  assert.equal(emptied.lines.length, 1);
+  assert.equal(emptied.lines[0].segments.length, 0);
+  const store = memoryStore();
+  store.setItem("cifra.songs.v1", "{");
+  assert.equal(loadLibrary(store).songs.length, 1);
+  const kept = setBpm(addWords(song, song.lines[0].id, ["oi"]), 400);
+  saveLibrary({ songs: [kept, createSong()], currentId: kept.id }, store);
+  const loaded = loadLibrary(store);
+  assert.equal(loaded.currentId, kept.id);
+  assert.equal(loaded.songs[0].bpm, 208);
+  assert.equal(loaded.songs[0].lines[0].segments[0].word, "oi");
+});
