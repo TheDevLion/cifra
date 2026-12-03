@@ -21,8 +21,8 @@ import {
 } from "./song.ts";
 
 const GROUP_LABEL: Record<ChordGroup, string> = {
-  maiores: "maiores",
-  menores: "menores",
+  maiores: "maior",
+  menores: "menor",
   sete: "com 7",
   suspensos: "sus",
 };
@@ -31,6 +31,7 @@ export function SheetPage() {
   const [library, setLibrary] = useState<Library>(() => loadLibrary());
   const song = library.songs.find((item) => item.id === library.currentId) ?? library.songs[0];
   const [shape, setShape] = useState<string | null>(null);
+  const [group, setGroup] = useState<ChordGroup>("maiores");
   const [listOpen, setListOpen] = useState(false);
   const guitar = useRef<Guitar | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -72,9 +73,15 @@ export function SheetPage() {
     guitarOf().strum(chord.frets);
   }
 
+  function arm(name: string) {
+    setShape(name);
+    const found = chordByName(name);
+    if (found) setGroup(found.group);
+  }
+
   function choose(name: string) {
     update((current) => addToBoard(current, name));
-    setShape(name);
+    arm(name);
   }
 
   function freshSong() {
@@ -96,6 +103,7 @@ export function SheetPage() {
   }
 
   const shown = shape ? chordByName(shape) : undefined;
+  const hasWords = song.lines.some((line) => line.segments.length > 0);
 
   return (
     <div className="shell">
@@ -107,17 +115,16 @@ export function SheetPage() {
           value={song.title}
           onChange={(event) => update((current) => setTitle(current, event.target.value))}
         />
-        <div className="transport">
-          <button type="button" className="ghost" onClick={() => setListOpen(true)}>
-            cifras
-          </button>
-        </div>
+        <button type="button" className="text-btn sheets" aria-label="cifras" onClick={() => setListOpen(true)}>
+          <Icon name="sheets" />
+          cifras
+        </button>
       </header>
 
       <main className="sheet">
         <section className="stage" aria-label="área dos acordes">
           {song.board.length === 0 ? (
-            <p className="hint">Escolhe um acorde embaixo. Ele vira um botão. Toca nele no seu tempo.</p>
+            <p className="hint">Escolhe um acorde embaixo. Ele vira o botão do ritmo.</p>
           ) : (
             <div className="stage-row">
               {song.board.map((name, index) => (
@@ -125,9 +132,10 @@ export function SheetPage() {
                   <button
                     type="button"
                     className="hit"
+                    aria-pressed={name === shape}
                     aria-label={`tocar ${name}`}
                     onClick={() => {
-                      setShape(name);
+                      arm(name);
                       hear(name);
                     }}
                   >
@@ -139,7 +147,7 @@ export function SheetPage() {
                     aria-label={`tirar ${name}`}
                     onClick={() => update((current) => removeFromBoard(current, index))}
                   >
-                    tirar
+                    <Icon name="x" />
                   </button>
                 </div>
               ))}
@@ -147,9 +155,9 @@ export function SheetPage() {
           )}
         </section>
 
-        <p className="group-label lyrics-label">letra</p>
-        {shape ? (
-          <p className="hint">Toque acima da palavra, no ponto onde entra {shape}. No mesmo ponto, tira.</p>
+        <p className="kicker">letra</p>
+        {shape && hasWords ? (
+          <p className="hint">Toque na linha, no ponto onde entra {shape}.</p>
         ) : null}
         {song.lines.map((line) => (
           <LineRow
@@ -177,7 +185,8 @@ export function SheetPage() {
             }}
           />
         ))}
-        <button type="button" className="ghost" onClick={() => update(addLine)}>
+        <button type="button" className="text-btn" onClick={() => update(addLine)}>
+          <Icon name="plus" />
           nova linha
         </button>
       </main>
@@ -189,38 +198,53 @@ export function SheetPage() {
             <>
               <Fretboard frets={shown.frets} label={`${shown.name}, ${shown.frets.join(" ")}`} />
               <div>
+                <p className="kicker">braço</p>
                 <strong>{shown.name}</strong>
-                <p>Sobe pra área. Toque acima da palavra pra pôr na letra.</p>
               </div>
             </>
           ) : (
-            <p>Escolhe um acorde pra ele subir.</p>
+            <p className="armed-empty">Escolhe um acorde pra ver a forma.</p>
           )}
         </div>
-        <div className="chord-scroll">
-          {CHORD_GROUPS.map((group) => (
-            <span key={group} className="group">
-              <span className="group-label">{GROUP_LABEL[group]}</span>
-              {chords
-                .filter((chord) => chord.group === group)
-                .map((chord) => (
-                  <button key={chord.name} type="button" className="key" onClick={() => choose(chord.name)}>
-                    {chord.name}
-                  </button>
-                ))}
-            </span>
+        <div className="groups" role="group" aria-label="tipos de acorde">
+          {CHORD_GROUPS.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className="chip"
+              aria-pressed={item === group}
+              onClick={() => setGroup(item)}
+            >
+              {GROUP_LABEL[item]}
+            </button>
           ))}
+        </div>
+        <div className="chord-grid">
+          {chords
+            .filter((chord) => chord.group === group)
+            .map((chord) => (
+              <button
+                key={chord.name}
+                type="button"
+                className="key"
+                aria-pressed={chord.name === shape}
+                onClick={() => choose(chord.name)}
+              >
+                {chord.name}
+              </button>
+            ))}
         </div>
       </aside>
 
       <dialog ref={dialogRef} className="list" onClose={() => setListOpen(false)}>
         <header className="list-head">
           <h2>Cifras</h2>
-          <button type="button" className="ghost" onClick={() => setListOpen(false)}>
-            fechar
+          <button type="button" className="icon-btn" aria-label="fechar" onClick={() => setListOpen(false)}>
+            <Icon name="x" />
           </button>
         </header>
         <button type="button" className="play list-new" onClick={freshSong}>
+          <Icon name="plus" />
           nova cifra
         </button>
         <ul>
@@ -238,8 +262,13 @@ export function SheetPage() {
               >
                 {item.title.trim() || "sem título"}
               </button>
-              <button type="button" className="ghost danger" onClick={() => deleteSong(item.id)}>
-                apagar
+              <button
+                type="button"
+                className="icon-btn danger"
+                aria-label={`apagar ${item.title.trim() || "cifra"}`}
+                onClick={() => deleteSong(item.id)}
+              >
+                <Icon name="trash" />
               </button>
             </li>
           ))}
@@ -313,7 +342,7 @@ function LineRow({
           <span key={`${segment.word}-${index}`} className="cell">
             <button
               type="button"
-              className="mark"
+              className={`mark${segment.chord ? " is-on" : ""}${!segment.chord && armed ? " is-armed" : ""}`}
               aria-label={
                 segment.chord
                   ? `${segment.chord} em ${segment.word}, letra ${segment.at + 1}`
@@ -383,12 +412,36 @@ function LineRow({
             }}
           />
         </form>
+        {canRemove ? (
+          <button type="button" className="icon-btn danger line-x" aria-label="apagar linha" onClick={onRemoveLine}>
+            <Icon name="trash" />
+          </button>
+        ) : null}
       </div>
-      {canRemove ? (
-        <button type="button" className="ghost" onClick={onRemoveLine}>
-          apagar linha
-        </button>
-      ) : null}
     </section>
+  );
+}
+
+function Icon({ name }: { name: "sheets" | "plus" | "x" | "trash" }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      {name === "sheets" ? (
+        <>
+          <rect x="7.5" y="3.5" width="11" height="13.5" rx="1.6" />
+          <rect x="4" y="7.5" width="11" height="13" rx="1.6" />
+          <path d="M7 12h5M7 15.5h5" />
+        </>
+      ) : null}
+      {name === "plus" ? <path d="M12 5v14M5 12h14" /> : null}
+      {name === "x" ? <path d="M7 7l10 10M17 7L7 17" /> : null}
+      {name === "trash" ? (
+        <>
+          <path d="M5 7h14" />
+          <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7" />
+          <path d="M7.2 7l.7 12a1.5 1.5 0 0 0 1.5 1.4h5.2a1.5 1.5 0 0 0 1.5-1.4l.7-12" />
+          <path d="M10 11v6M14 11v6" />
+        </>
+      ) : null}
+    </svg>
   );
 }
