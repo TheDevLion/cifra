@@ -91,35 +91,6 @@ button:disabled { cursor: default; transform: none; }
   margin-top: 8px;
 }
 
-.stepper {
-  display: flex;
-  align-items: center;
-  height: 48px;
-  background: var(--paper-inset);
-  border-radius: 10px;
-}
-.stepper button {
-  width: 44px;
-  height: 48px;
-  border: 0;
-  background: transparent;
-  font-size: 22px;
-  line-height: 1;
-}
-.stepper span {
-  min-width: 3rem;
-  text-align: center;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.05;
-}
-.stepper small {
-  display: block;
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--ink-3);
-}
-
 .play {
   display: inline-flex;
   align-items: center;
@@ -159,6 +130,54 @@ button:disabled { cursor: default; transform: none; }
   text-wrap: pretty;
   max-width: 38rem;
 }
+
+.stage {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -16px 16px;
+  padding: 4px 16px 12px;
+  background: var(--paper);
+}
+
+.stage-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 10px;
+  align-items: flex-end;
+}
+
+.pad { display: flex; flex-direction: column; align-items: center; }
+
+.hit {
+  min-width: 88px;
+  min-height: 84px;
+  padding: 8px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(44, 33, 24, 0.16);
+  background: var(--paper);
+  box-shadow: 0 1px 0 rgba(44, 33, 24, 0.12);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.hit:active {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.pad-x {
+  min-width: 64px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lyrics-label { margin: 8px 0; }
 
 .phrase + .phrase {
   margin-top: 4px;
@@ -378,6 +397,7 @@ dialog.list::backdrop { background: rgba(44, 28, 16, 0.46); }
   }
   .top { grid-column: 2; grid-row: 1; padding: 24px 32px 8px; }
   .sheet { grid-column: 2; grid-row: 2; padding: 8px 32px 32px; }
+  .stage { margin: 0 -32px 16px; padding: 4px 32px 12px; }
   .rail {
     grid-column: 1;
     grid-row: 1 / span 2;

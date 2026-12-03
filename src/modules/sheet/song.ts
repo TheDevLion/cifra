@@ -8,6 +8,7 @@ export type Song = {
   bpm: number;
   beats: number;
   lines: Line[];
+  board: string[];
 };
 
 export type PlacedChord = { lineId: string; index: number; name: string };
@@ -30,6 +31,7 @@ export function createSong(): Song {
     bpm: 92,
     beats: 4,
     lines: [{ id: id(), segments: [] }],
+    board: [],
   };
 }
 
@@ -141,6 +143,14 @@ export function removeLine(song: Song, lineId: string): Song {
   return { ...song, lines: song.lines.filter((line) => line.id !== lineId) };
 }
 
+export function addToBoard(song: Song, name: string): Song {
+  return { ...song, board: [...song.board, name] };
+}
+
+export function removeFromBoard(song: Song, index: number): Song {
+  return { ...song, board: song.board.filter((_, item) => item !== index) };
+}
+
 export function placedChords(song: Song): PlacedChord[] {
   const placed: PlacedChord[] = [];
   for (const line of song.lines) {
@@ -186,12 +196,21 @@ function isSong(value: unknown): value is Song {
 
 export type Library = { songs: Song[]; currentId: string };
 
+function boardFrom(item: Song): string[] {
+  const raw = (item as { board?: unknown }).board;
+  if (Array.isArray(raw)) {
+    return raw.filter((name): name is string => typeof name === "string" && name.length > 0 && name.length <= 16);
+  }
+  return placedChords(item).map((placed) => placed.name);
+}
+
 function normalizeSong(item: Song): Song {
   return {
     ...item,
     title: item.title.slice(0, 80),
     bpm: clampBpm(item.bpm),
     beats: clampBeats(item.beats),
+    board: boardFrom(item),
   };
 }
 

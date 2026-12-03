@@ -3,12 +3,14 @@ import { test } from "node:test";
 import { barreOf, chordByName, chords, stringFrequencies } from "../../shared/chords.ts";
 import {
   addLine,
+  addToBoard,
   addWords,
   clearChord,
   createSong,
   loadLibrary,
   placeChord,
   placedChords,
+  removeFromBoard,
   removeLine,
   replaceWord,
   saveLibrary,
@@ -73,6 +75,21 @@ test("words keep the chord on the same index", () => {
     placedChords(cleared).map((item) => item.name),
     [],
   );
+});
+
+test("chosen chords stay on the board until removed", () => {
+  const song = addToBoard(addToBoard(createSong(), "C"), "G");
+  assert.deepEqual(song.board, ["C", "G"]);
+  assert.deepEqual(removeFromBoard(song, 0).board, ["G"]);
+});
+
+test("a cifra saved before the board keeps the chords from the words", () => {
+  const fresh = createSong();
+  const marked = placeChord(addWords(fresh, fresh.lines[0].id, ["hoje"]), fresh.lines[0].id, 0, "C");
+  const legacy = { ...marked, board: undefined };
+  const store = memoryStore();
+  saveLibrary({ songs: [legacy as unknown as ReturnType<typeof createSong>], currentId: marked.id }, store);
+  assert.deepEqual(loadLibrary(store).songs[0].board, ["C"]);
 });
 
 test("playback order follows the page", () => {
