@@ -6,6 +6,7 @@ import {
   addLine,
   addToBoard,
   addWords,
+  placeChord,
   createSong,
   loadLibrary,
   removeFromBoard,
@@ -147,11 +148,26 @@ export function SheetPage() {
         </section>
 
         <p className="group-label lyrics-label">letra</p>
+        {shape ? (
+          <p className="hint">Toque acima da palavra, no ponto onde entra {shape}. No mesmo ponto, tira.</p>
+        ) : null}
         {song.lines.map((line) => (
           <LineRow
             key={line.id}
             line={line}
+            armed={shape}
             canRemove={song.lines.length > 1 || line.segments.length > 0}
+            onPlace={(index, at) => {
+              if (!shape) {
+                const currentChord = line.segments[index]?.chord;
+                if (currentChord) hear(currentChord);
+                return;
+              }
+              const segment = line.segments[index];
+              const sameSpot = segment?.chord === shape && segment.at === at;
+              update((current) => placeChord(current, line.id, index, shape, at));
+              if (!sameSpot) hear(shape);
+            }}
             onAddWords={(words) => update((current) => addWords(current, line.id, words))}
             onReplace={(index, text) => update((current) => replaceWord(current, line.id, index, text))}
             onRemoveLast={() => update((current) => removeLastWord(current, line.id))}
@@ -174,7 +190,7 @@ export function SheetPage() {
               <Fretboard frets={shown.frets} label={`${shown.name}, ${shown.frets.join(" ")}`} />
               <div>
                 <strong>{shown.name}</strong>
-                <p>Sobe pra área. O tempo é o seu toque.</p>
+                <p>Sobe pra área. Toque acima da palavra pra pôr na letra.</p>
               </div>
             </>
           ) : (
@@ -233,16 +249,42 @@ export function SheetPage() {
   );
 }
 
+function letterIndex(host: HTMLElement, clientX: number): number {
+  const text = host.querySelector(".mark-ghost")?.firstChild;
+  if (!text || text.nodeType !== Node.TEXT_NODE) return 0;
+  const length = text.textContent?.length ?? 0;
+  if (length <= 1) return 0;
+  const range = document.createRange();
+  let best = 0;
+  let bestDist = Infinity;
+  for (let index = 0; index < length; index += 1) {
+    range.setStart(text, index);
+    range.setEnd(text, index + 1);
+    const rect = range.getBoundingClientRect();
+    const mid = (rect.left + rect.right) / 2;
+    const dist = Math.abs(clientX - mid);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = index;
+    }
+  }
+  return best;
+}
+
 function LineRow({
   line,
+  armed,
   canRemove,
+  onPlace,
   onAddWords,
   onReplace,
   onRemoveLast,
   onRemoveLine,
 }: {
   line: Line;
+  armed: string | null;
   canRemove: boolean;
+  onPlace: (index: number, at: number) => void;
   onAddWords: (words: string[]) => void;
   onReplace: (index: number, text: string) => void;
   onRemoveLast: () => void;
@@ -269,6 +311,24 @@ function LineRow({
       <div className="line">
         {line.segments.map((segment, index) => (
           <span key={`${segment.word}-${index}`} className="cell">
+            <button
+              type="button"
+              className="mark"
+              aria-label={
+                segment.chord
+                  ? `${segment.chord} em ${segment.word}, letra ${segment.at + 1}`
+                  : `colocar ${armed ?? "acorde"} em ${segment.word}`
+              }
+              onClick={(event) => onPlace(index, letterIndex(event.currentTarget, event.clientX))}
+            >
+              <span className="mark-ghost" aria-hidden="true">{segment.word}</span>
+              {segment.chord ? (
+                <span className="mark-name">
+                  <span className="mark-pad" aria-hidden="true">{segment.word.slice(0, segment.at)}</span>
+                  {segment.chord}
+                </span>
+              ) : null}
+            </button>
             {editing === index ? (
               <input
                 className="word-edit"

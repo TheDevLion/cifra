@@ -77,6 +77,18 @@ test("words keep the chord on the same index", () => {
   );
 });
 
+test("a chord sticks to the letter you tap, including the middle of the word", () => {
+  const fresh = createSong();
+  const lineId = fresh.lines[0].id;
+  const mid = placeChord(addWords(fresh, lineId, ["embora"]), lineId, 0, "Am", 3);
+  assert.equal(mid.lines[0].segments[0].chord, "Am");
+  assert.equal(mid.lines[0].segments[0].at, 3);
+  const shorter = replaceWord(mid, lineId, 0, "eu");
+  assert.equal(shorter.lines[0].segments[0].chord, "Am");
+  assert.equal(shorter.lines[0].segments[0].at, 1);
+  assert.equal(placeChord(mid, lineId, 0, "Am", 3).lines[0].segments[0].chord, null);
+});
+
 test("chosen chords stay on the board until removed", () => {
   const song = addToBoard(addToBoard(createSong(), "C"), "G");
   assert.deepEqual(song.board, ["C", "G"]);

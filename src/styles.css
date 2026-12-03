@@ -195,31 +195,58 @@ button:disabled { cursor: default; transform: none; }
 .cell {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   min-width: 44px;
-}
-.cell[data-active="true"] .word {
-  background: rgba(138, 59, 18, 0.14);
-  border-radius: 6px;
+  overflow: visible;
 }
 
 .mark {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
   min-width: 44px;
   min-height: 44px;
-  padding: 4px 8px 0;
+  padding: 18px 0 0;
   border: 0;
+  border-bottom: 1px dashed rgba(122, 78, 30, 0.45);
   background: transparent;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: left;
+}
+.mark:active { transform: none; }
+.mark-ghost {
+  visibility: hidden;
+  white-space: nowrap;
+}
+.mark-name {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  display: inline-flex;
   color: var(--brass);
+  font-family: var(--sans);
   font-weight: 700;
   font-size: 15px;
-  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
 }
-.cell[data-active="true"] .mark { color: var(--pick); }
+.mark-pad {
+  visibility: hidden;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+}
 
 .word, .word-edit {
   min-width: 44px;
   min-height: 44px;
-  padding: 0 6px 2px;
+  padding: 0 0 2px;
   border: 0;
   border-bottom: 1px solid rgba(44, 33, 24, 0.16);
   background: transparent;
@@ -227,7 +254,7 @@ button:disabled { cursor: default; transform: none; }
   font-size: 22px;
   font-weight: 500;
   line-height: 1.15;
-  text-align: center;
+  text-align: left;
   text-wrap: pretty;
 }
 .word-edit {

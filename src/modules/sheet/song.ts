@@ -1,4 +1,4 @@
-export type Segment = { word: string; chord: string | null };
+export type Segment = { word: string; chord: string | null; at: number };
 
 export type Line = { id: string; segments: Segment[] };
 
@@ -68,7 +68,7 @@ export function addWords(song: Song, lineId: string, words: readonly string[]): 
   const segments = words
     .map((word) => word.trim())
     .filter((word) => word.length > 0)
-    .map((word) => ({ word: word.slice(0, 40), chord: null }));
+    .map((word) => ({ word: word.slice(0, 40), chord: null, at: 0 }));
   if (segments.length === 0) return song;
   return mapLine(song, lineId, (line) => ({
     ...line,
@@ -90,11 +90,11 @@ export function replaceWord(song: Song, lineId: string, index: number, text: str
       return { ...line, segments };
     }
     const [first, ...rest] = words;
-    segments[index] = { ...segments[index], word: first };
+    segments[index] = { ...segments[index], word: first, at: clampAt(segments[index].at, first.length) };
     segments.splice(
       index + 1,
       0,
-      ...rest.map((word) => ({ word, chord: null })),
+      ...rest.map((word) => ({ word, chord: null, at: 0 })),
     );
     return { ...line, segments };
   });
@@ -114,12 +114,20 @@ export function removeLastWord(song: Song, lineId: string): Song {
   }));
 }
 
-export function placeChord(song: Song, lineId: string, index: number, name: string): Song {
+function clampAt(at: number, length: number): number {
+  if (!Number.isFinite(at) || length <= 1) return 0;
+  return Math.min(length - 1, Math.max(0, Math.round(at)));
+}
+
+export function placeChord(song: Song, lineId: string, index: number, name: string, at = 0): Song {
   return mapLine(song, lineId, (line) => ({
     ...line,
-    segments: line.segments.map((segment, segmentIndex) =>
-      segmentIndex === index ? { ...segment, chord: name } : segment,
-    ),
+    segments: line.segments.map((segment, segmentIndex) => {
+      if (segmentIndex !== index) return segment;
+      const spot = clampAt(at, segment.word.length);
+      if (segment.chord === name && segment.at === spot) return { ...segment, chord: null, at: 0 };
+      return { ...segment, chord: name, at: spot };
+    }),
   }));
 }
 
@@ -204,6 +212,11 @@ function boardFrom(item: Song): string[] {
   return placedChords(item).map((placed) => placed.name);
 }
 
+function normalizeSegment(segment: Segment): Segment {
+  const at = (segment as { at?: unknown }).at;
+  return { ...segment, at: clampAt(typeof at === "number" ? at : 0, segment.word.length) };
+}
+
 function normalizeSong(item: Song): Song {
   return {
     ...item,
@@ -211,6 +224,10 @@ function normalizeSong(item: Song): Song {
     bpm: clampBpm(item.bpm),
     beats: clampBeats(item.beats),
     board: boardFrom(item),
+    lines: item.lines.map((line) => ({
+      ...line,
+      segments: line.segments.map(normalizeSegment),
+    })),
   };
 }
 
