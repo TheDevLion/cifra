@@ -40,6 +40,7 @@ export function SheetPage() {
   const guitar = useRef<Guitar | null>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const cifrasRef = useRef<HTMLButtonElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const listWasOpen = useRef(false);
 
   useEffect(() => {
@@ -97,19 +98,13 @@ export function SheetPage() {
     arm(name);
   }
 
-  function bringPaste(event: FormEvent) {
-    event.preventDefault();
-    if (/^https?:\/\//i.test(paste.trim())) {
-      setPasteNote("Cola o texto da cifra, não o link.");
+  function openBrought(brought: Song[]) {
+    if (brought.length === 0) {
+      setPasteNote("Não achei letra nessa cifra.");
       return;
     }
-    const next = importCifra(paste);
-    if (!next) {
-      setPasteNote("Não achei letra nessa cola.");
-      return;
-    }
-    commit({ songs: [...library.songs, next], currentId: next.id });
-    const first = next.board[0] ?? null;
+    commit({ songs: [...library.songs, ...brought], currentId: brought[0].id });
+    const first = brought[0].board[0] ?? null;
     setShape(first);
     const found = first ? chordByName(first) : undefined;
     if (found) setGroup(found.group);
@@ -117,6 +112,33 @@ export function SheetPage() {
     setPasting(false);
     setPaste("");
     setPasteNote(null);
+  }
+
+  function songFromText(text: string, fallbackTitle = ""): Song | null {
+    if (/^https?:\/\//i.test(text.trim())) return null;
+    const next = importCifra(text);
+    if (!next) return null;
+    return next.title.trim() ? next : setTitle(next, fallbackTitle);
+  }
+
+  function bringPaste(event: FormEvent) {
+    event.preventDefault();
+    if (/^https?:\/\//i.test(paste.trim())) {
+      setPasteNote("Cola o texto ou abre um arquivo. O link eu não puxo.");
+      return;
+    }
+    const next = songFromText(paste);
+    openBrought(next ? [next] : []);
+  }
+
+  async function bringFiles(files: FileList | null) {
+    const brought: Song[] = [];
+    for (const file of [...(files ?? [])]) {
+      const stem = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+      const next = songFromText(await file.text(), stem);
+      if (next) brought.push(next);
+    }
+    openBrought(brought);
   }
 
   function freshSong() {
@@ -172,6 +194,27 @@ export function SheetPage() {
             <Icon name="plus" />
             nova cifra
           </button>
+          <div className="index-actions">
+            <input
+              ref={fileRef}
+              className="sr-only"
+              type="file"
+              accept=".txt,.cho,.pro,.crd,.chopro,text/plain"
+              multiple
+              onChange={(event) => {
+                void bringFiles(event.target.files);
+                event.target.value = "";
+              }}
+            />
+            <button type="button" className="text-btn" onClick={() => fileRef.current?.click()}>
+              abrir arquivo
+            </button>
+            {pasting ? null : (
+              <button type="button" className="text-btn" onClick={() => setPasting(true)}>
+                colar cifra
+              </button>
+            )}
+          </div>
           {pasting ? (
             <form className="paste-form" onSubmit={bringPaste}>
               <label className="sr-only" htmlFor="paste-cifra">texto da cifra</label>

@@ -181,6 +181,7 @@ function chordName(token: string): string {
 export function importCifra(text: string): Song | null {
   const body = text.replace(/\t/g, "    ").replace(/\r\n/g, "\n").slice(0, 20000);
   if (/^https?:\/\//i.test(body.trim())) return null;
+  if (looksLikeChordPro(body)) return parseChordPro(body);
   const source = body.split("\n");
   const lines: Line[] = [];
   const board: string[] = [];
@@ -212,6 +213,74 @@ export function importCifra(text: string): Song | null {
   }
   if (!lines.some((line) => line.segments.length > 0)) return null;
   return { ...createSong(), lines, board };
+}
+
+function looksLikeChordPro(body: string): boolean {
+  if (/\{(?:title|t|subtitle|st|artist|comment|c|soc|start_of_chorus)\s*:/i.test(body)) return true;
+  return [...body.matchAll(/\[([^\]]+)\]\S/g)].some((match) => isChordToken(match[1].trim()));
+}
+
+function parseChordPro(body: string): Song | null {
+  const lines: Line[] = [];
+  const board: string[] = [];
+  const remember = (name: string) => {
+    if (!board.includes(name)) board.push(name);
+  };
+  let title = "";
+  for (const raw of body.split("\n")) {
+    const trimmed = raw.trim();
+    if (trimmed === "" || trimmed.startsWith("#")) continue;
+    const directive = /^\{([a-z_]+)\s*:\s*(.*?)\s*\}$/i.exec(trimmed);
+    if (directive) {
+      const key = directive[1].toLowerCase();
+      const value = directive[2].trim();
+      if ((key === "title" || key === "t") && value && !title) title = value.slice(0, 80);
+      if ((key === "comment" || key === "c") && value) {
+        lines.push({ id: id(), segments: [{ word: value.slice(0, 40), chord: null, at: 0 }] });
+      }
+      continue;
+    }
+    if (/^\{[a-z_]+\}$/i.test(trimmed)) continue;
+    const segments = chordProLine(raw, remember);
+    if (segments.length > 0) lines.push({ id: id(), segments });
+  }
+  if (!lines.some((line) => line.segments.length > 0)) return null;
+  return { ...createSong(), title, lines, board };
+}
+
+function chordProLine(line: string, remember: (name: string) => void): Segment[] {
+  const segments: Segment[] = [];
+  let pending: string | null = null;
+  let index = 0;
+  while (index < line.length) {
+    if (/\s/.test(line[index])) {
+      index += 1;
+      continue;
+    }
+    if (line[index] === "[") {
+      const end = line.indexOf("]", index + 1);
+      if (end < 0) break;
+      const inside = line.slice(index + 1, end).trim();
+      if (isChordToken(inside)) {
+        pending = chordName(inside);
+        remember(pending);
+      } else if (inside) {
+        segments.push({ word: inside.slice(0, 40), chord: pending, at: 0 });
+        pending = null;
+      }
+      index = end + 1;
+      continue;
+    }
+    let end = index;
+    while (end < line.length && line[end] !== "[" && !/\s/.test(line[end])) end += 1;
+    const word = line.slice(index, end).slice(0, 40);
+    if (word) {
+      segments.push({ word, chord: pending, at: 0 });
+      pending = null;
+    }
+    index = end;
+  }
+  return segments;
 }
 
 function isMeta(line: string): boolean {

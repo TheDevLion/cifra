@@ -78,7 +78,7 @@ From 960px: shell `min(1080px, 100% - 48px)`, radius 20, rail 300px on the left,
 - Chord key: 48px tall, radius 10, 16/700. Phone grid is 4 columns, max three rows (`48*3 + 8*2`), then the grid scrolls. Desktop grid is 3 columns and does not clip. Pressed key is ink. Choosing a key adds a pad and does not strum.
 - Lyric mark: the dashed brass slot above the word. Armed and empty gets a faint brass wash. Placed chord hides the dash. Tap maps to a letter. Same chord on the same letter removes it and does not strum. Tapping the word edits the word.
 - Kicker: "letra", "braço". One short hint only while a chord is armed and the line has words.
-- Cifras is a page of the sheet, not a native dialog. Back chevron returns. Escape returns. The open song has a 7px pick dot. Delete asks `window.confirm`. Rows are 56px, serif 22, hairline between them. "nova cifra" is the pick pill, left aligned. "colar cifra" is a text button that opens a monospace field on that same page. Paste text, not a URL. One chord per word.
+- Cifras is a page of the sheet, not a native dialog. Back chevron returns. Escape returns. The open song has a 7px pick dot. Delete asks `window.confirm`. Rows are 56px, serif 22, hairline between them. "nova cifra" is the pick pill, left aligned. "abrir arquivo" reads .txt and ChordPro (.cho, .pro, .crd), several at once. "colar cifra" is the same parser in a monospace field. No URL fetch. One chord per word. A file name becomes the title when the text has none.
 
 ## Product rules that are also visual
 

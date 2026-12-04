@@ -109,6 +109,21 @@ test("a pasted cifra puts each chord on the letter under it", () => {
   assert.equal(importCifra("https://example.com/song"), null);
 });
 
+test("a ChordPro file keeps the title and the chord on each word", () => {
+  const song = importCifra("{title: ensaio}\n[G]casa [D]grande\n{c: Refrão}\n[Am]eu vou");
+  assert.ok(song);
+  assert.equal(song.title, "ensaio");
+  assert.deepEqual(
+    song.lines.map((line) => line.segments.map((segment) => [segment.word, segment.chord])),
+    [
+      [["casa", "G"], ["grande", "D"]],
+      [["Refrão", null]],
+      [["eu", "Am"], ["vou", null]],
+    ],
+  );
+  assert.deepEqual(song.board, ["G", "D", "Am"]);
+});
+
 test("chosen chords stay on the board until removed", () => {
   const song = addToBoard(addToBoard(createSong(), "C"), "G");
   assert.deepEqual(song.board, ["C", "G"]);

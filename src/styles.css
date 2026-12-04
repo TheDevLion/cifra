@@ -413,6 +413,12 @@ h1.title { margin: 0; }
   animation: rise 180ms var(--ease);
 }
 .index .play { align-self: flex-start; }
+.index-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin-top: 4px;
+}
 .paste-form { margin-top: 14px; }
 .paste {
   display: block;
