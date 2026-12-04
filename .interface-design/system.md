@@ -76,7 +76,7 @@ From 960px: shell `min(1080px, 100% - 48px)`, radius 20, rail 300px on the left,
 - Rhythm pad: min 84×76, radius 14, pearl, name 32/700. `aria-pressed` is the brass ring. Remove is the x underneath, 16px icon inside 44×44, label "tirar {nome}".
 - Group chip: 36px tall, radius 999, padding 0 12, 14/700. Pressed chip is ink fill. Labels: maior, menor, com 7, sus. They filter. They do not play.
 - Chord key: 48px tall, radius 10, 16/700. Phone grid is 4 columns, max three rows (`48*3 + 8*2`), then the grid scrolls. Desktop grid is 3 columns and does not clip. Pressed key is ink. Choosing a key adds a pad and does not strum.
-- Lyric mark: the dashed brass slot above the word. Armed and empty gets a faint brass wash. Placed chord hides the dash. Tap maps to a letter. Same chord on the same letter removes it and does not strum. Tapping the word edits the word.
+- Lyric mark: the dashed brass slot above the word. The chord name sits on that line, 14px, tight to the letter. Armed and empty gets a faint brass wash. Placed chord hides the dash. Tap maps to a letter. Same chord on the same letter removes it and does not strum. Tapping the word edits the word.
 - Kicker: "letra", "braço". One short hint only while a chord is armed and the line has words.
 - Cifras is a page of the sheet, not a native dialog. Back chevron returns. Escape returns. The open song has a 7px pick dot. Delete asks `window.confirm`. Rows are 56px, serif 22, hairline between them. "nova cifra" is the pick pill, left aligned. "abrir arquivo" reads .txt and ChordPro (.cho, .pro, .crd), several at once. "colar cifra" is the same parser in a monospace field. No URL fetch. One chord per word. A file name becomes the title when the text has none.
 

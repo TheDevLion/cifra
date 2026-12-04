@@ -109,6 +109,35 @@ test("a pasted cifra puts each chord on the letter under it", () => {
   assert.equal(importCifra("https://example.com/song"), null);
 });
 
+test("a copied cifra keeps the chord on the word under it", () => {
+  const lyric = "casa grande longe";
+  const column = lyric.indexOf("longe");
+  const chordLine = `G${"\u200b"}${" ".repeat(column - 1)}D\u200b`;
+  const song = importCifra(`[Parte alta]\n\n${chordLine}\n\n ${lyric}\nE*\ncedo`);
+  assert.ok(song);
+  assert.deepEqual(
+    song.lines.map((line) => line.segments.map((segment) => [segment.word, segment.chord, segment.at])),
+    [
+      [["Parte alta", null, 0]],
+      [["casa", "G", 0], ["grande", null, 0], ["longe", "D", 0]],
+      [["cedo", "E", 0]],
+    ],
+  );
+  assert.deepEqual(song.board, ["G", "D", "E"]);
+});
+
+test("two chords in one word split the word", () => {
+  const song = importCifra("C   G\npalavra");
+  assert.ok(song);
+  assert.deepEqual(
+    song.lines[0].segments.map((segment) => [segment.word, segment.chord]),
+    [
+      ["pala", "C"],
+      ["vra", "G"],
+    ],
+  );
+});
+
 test("a ChordPro file keeps the title and the chord on each word", () => {
   const song = importCifra("{title: ensaio}\n[G]casa [D]grande\n{c: Refrão}\n[Am]eu vou");
   assert.ok(song);

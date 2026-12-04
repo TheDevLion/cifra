@@ -166,6 +166,7 @@ function isChordToken(token: string): boolean {
 }
 
 function chordName(token: string): string {
+  const bare = token.replace(/\*+$/g, "");
   const aliases: Record<string, string> = {
     G7M: "Gmaj7",
     C7M: "Cmaj7",
@@ -174,34 +175,54 @@ function chordName(token: string): string {
     A4: "Asus4",
     E4: "Esus4",
   };
-  return (aliases[token] ?? token).slice(0, 16);
+  return (aliases[bare] ?? bare).slice(0, 16);
+}
+
+function normalizeCifra(text: string): string {
+  return text
+    .replace(/\t/g, "    ")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\p{Cf}/gu, "")
+    .normalize("NFKC")
+    .slice(0, 20000);
 }
 
 // shortcut: one chord per word. Split the word when a line needs two on the same word.
 export function importCifra(text: string): Song | null {
-  const body = text.replace(/\t/g, "    ").replace(/\r\n/g, "\n").slice(0, 20000);
+  const body = normalizeCifra(text);
   if (/^https?:\/\//i.test(body.trim())) return null;
   if (looksLikeChordPro(body)) return parseChordPro(body);
   const source = body.split("\n");
   const lines: Line[] = [];
   const board: string[] = [];
+  let title = "";
   const remember = (name: string) => {
     if (!board.includes(name)) board.push(name);
   };
   for (let index = 0; index < source.length; index += 1) {
     const line = source[index];
     if (line.trim() === "" || isMeta(line)) continue;
+    const dir = directive(line);
+    if (dir) {
+      if ((dir.key === "title" || dir.key === "t") && dir.value && !title) title = dir.value.slice(0, 80);
+      if ((dir.key === "comment" || dir.key === "c") && dir.value) {
+        lines.push({ id: id(), segments: [{ word: dir.value.slice(0, 40), chord: null, at: 0 }] });
+      }
+      continue;
+    }
+    if (/^\{[a-z_]+\}$/i.test(line.trim()) || line.trim().startsWith("#")) continue;
     const labels = labelWords(line);
     if (labels) {
       lines.push({ id: id(), segments: labels.map((word) => ({ word, chord: null, at: 0 })) });
       continue;
     }
     const marks = chordMarks(line);
-    const next = source[index + 1];
-    if (marks && next !== undefined && next.trim() !== "" && !isMeta(next) && !chordMarks(next) && !labelWords(next)) {
+    const lyricAt = nextContent(source, index);
+    const next = source[lyricAt];
+    if (marks && next && !isMeta(next) && !chordMarks(next) && !labelWords(next) && !directive(next)) {
       const segments = alignChords(marks, next, remember);
       if (segments.length > 0) lines.push({ id: id(), segments });
-      index += 1;
+      index = lyricAt;
       continue;
     }
     if (marks) {
@@ -212,12 +233,36 @@ export function importCifra(text: string): Song | null {
     if (segments.length > 0) lines.push({ id: id(), segments });
   }
   if (!lines.some((line) => line.segments.length > 0)) return null;
-  return { ...createSong(), lines, board };
+  return { ...createSong(), title, lines, board };
 }
 
 function looksLikeChordPro(body: string): boolean {
+  if (hasColumnPair(body)) return false;
   if (/\{(?:title|t|subtitle|st|artist|comment|c|soc|start_of_chorus)\s*:/i.test(body)) return true;
   return [...body.matchAll(/\[([^\]]+)\]\S/g)].some((match) => isChordToken(match[1].trim()));
+}
+
+function hasColumnPair(body: string): boolean {
+  const source = body.split("\n");
+  for (let index = 0; index < source.length; index += 1) {
+    if (!chordMarks(source[index])) continue;
+    const lyricAt = nextContent(source, index);
+    const next = source[lyricAt];
+    if (next && !isMeta(next) && !chordMarks(next) && !labelWords(next) && !directive(next)) return true;
+  }
+  return false;
+}
+
+function nextContent(source: string[], index: number): number {
+  let next = index + 1;
+  while (next < source.length && source[next].trim() === "") next += 1;
+  return next;
+}
+
+function directive(line: string): { key: string; value: string } | null {
+  const match = /^\{([a-z_]+)\s*:\s*(.*?)\s*\}$/i.exec(line.trim());
+  if (!match) return null;
+  return { key: match[1].toLowerCase(), value: match[2].trim() };
 }
 
 function parseChordPro(body: string): Song | null {
@@ -292,16 +337,18 @@ function wordsOf(line: string): string[] {
 }
 
 function labelWords(line: string): string[] | null {
-  const parts = line.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0 || !parts.every((part) => /^\[.+\]$/.test(part))) return null;
-  return parts.map((part) => part.slice(1, -1).trim().slice(0, 40)).filter(Boolean);
+  const trimmed = line.trim();
+  if (!/^(?:\[[^\]]+\]\s*)+$/.test(trimmed)) return null;
+  return [...trimmed.matchAll(/\[([^\]]+)\]/g)]
+    .map((match) => match[1].trim().slice(0, 40))
+    .filter(Boolean);
 }
 
 function chordMarks(line: string): { name: string; col: number }[] | null {
   const marks: { name: string; col: number }[] = [];
   for (const match of line.matchAll(/\S+/g)) {
     if (/^\[.+\]$/.test(match[0])) continue;
-    if (!isChordToken(match[0])) return null;
+    if (!isChordToken(match[0].replace(/\*+$/g, ""))) return null;
     marks.push({ name: match[0], col: match.index ?? 0 });
   }
   return marks.length > 0 ? marks : null;
@@ -312,23 +359,53 @@ function alignChords(
   lyric: string,
   remember: (name: string) => void,
 ): Segment[] {
-  const found = [...lyric.matchAll(/\S+/g)].map((match) => ({
+  const slots: { word: string; start: number; chord: string | null; at: number }[] = [...lyric.matchAll(/\S+/g)].map((match) => ({
     word: match[0].slice(0, 40),
     start: match.index ?? 0,
-    chord: null as string | null,
+    chord: null,
     at: 0,
   }));
+  let prevEnd = -1;
   for (const mark of marks) {
     const name = chordName(mark.name);
     remember(name);
-    const inside = found.find((item) => mark.col >= item.start && mark.col < item.start + item.word.length);
-    const next = found.find((item) => item.start > mark.col);
-    const target = inside ?? next ?? found[found.length - 1];
-    if (!target || target.chord) continue;
-    target.chord = name;
-    target.at = clampAt(inside ? mark.col - target.start : 0, target.word.length);
+    const gap = prevEnd < 0 ? 99 : mark.col - prevEnd;
+    prevEnd = mark.col + mark.name.length;
+    const inside = slots.findIndex((item) => mark.col >= item.start && mark.col < item.start + item.word.length);
+    if (inside >= 0) {
+      const slot = slots[inside];
+      const at = clampAt(mark.col - slot.start, slot.word.length);
+      if (!slot.chord) {
+        slot.chord = name;
+        slot.at = at;
+        continue;
+      }
+      if (gap > 1 && at > slot.at && at < slot.word.length) {
+        const left = slot.word.slice(0, at);
+        const right = slot.word.slice(at);
+        if (left && right) {
+          slots.splice(
+            inside,
+            1,
+            { word: left, start: slot.start, chord: slot.chord, at: slot.at },
+            { word: right, start: slot.start + at, chord: name, at: 0 },
+          );
+        }
+        continue;
+      }
+      const later = slots.find((item) => item.start > slot.start && !item.chord);
+      if (later) {
+        later.chord = name;
+        later.at = 0;
+      }
+      continue;
+    }
+    const next = slots.find((item) => item.start > mark.col && !item.chord) ?? [...slots].reverse().find((item) => !item.chord);
+    if (!next) continue;
+    next.chord = name;
+    next.at = 0;
   }
-  return found.map(({ word, chord, at }) => ({ word, chord, at }));
+  return slots.map(({ word, chord, at }) => ({ word, chord, at }));
 }
 
 export function placedChords(song: Song): PlacedChord[] {
