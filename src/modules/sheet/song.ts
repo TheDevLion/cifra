@@ -159,6 +159,109 @@ export function removeFromBoard(song: Song, index: number): Song {
   return { ...song, board: song.board.filter((_, item) => item !== index) };
 }
 
+const CHORD = /^[A-G](#|b)?(m|min|maj|dim|aug|sus|add|°|\+)?\d{0,2}(M|maj)?(\([^)]{0,8}\))?(\/[A-G](#|b)?)?$/;
+
+function isChordToken(token: string): boolean {
+  return token.length <= 16 && CHORD.test(token);
+}
+
+function chordName(token: string): string {
+  const aliases: Record<string, string> = {
+    G7M: "Gmaj7",
+    C7M: "Cmaj7",
+    A7M: "Amaj7",
+    D4: "Dsus4",
+    A4: "Asus4",
+    E4: "Esus4",
+  };
+  return (aliases[token] ?? token).slice(0, 16);
+}
+
+// shortcut: one chord per word. Split the word when a line needs two on the same word.
+export function importCifra(text: string): Song | null {
+  const body = text.replace(/\t/g, "    ").replace(/\r\n/g, "\n").slice(0, 20000);
+  if (/^https?:\/\//i.test(body.trim())) return null;
+  const source = body.split("\n");
+  const lines: Line[] = [];
+  const board: string[] = [];
+  const remember = (name: string) => {
+    if (!board.includes(name)) board.push(name);
+  };
+  for (let index = 0; index < source.length; index += 1) {
+    const line = source[index];
+    if (line.trim() === "" || isMeta(line)) continue;
+    const labels = labelWords(line);
+    if (labels) {
+      lines.push({ id: id(), segments: labels.map((word) => ({ word, chord: null, at: 0 })) });
+      continue;
+    }
+    const marks = chordMarks(line);
+    const next = source[index + 1];
+    if (marks && next !== undefined && next.trim() !== "" && !isMeta(next) && !chordMarks(next) && !labelWords(next)) {
+      const segments = alignChords(marks, next, remember);
+      if (segments.length > 0) lines.push({ id: id(), segments });
+      index += 1;
+      continue;
+    }
+    if (marks) {
+      for (const mark of marks) remember(chordName(mark.name));
+      continue;
+    }
+    const segments = wordsOf(line).map((word) => ({ word, chord: null, at: 0 }));
+    if (segments.length > 0) lines.push({ id: id(), segments });
+  }
+  if (!lines.some((line) => line.segments.length > 0)) return null;
+  return { ...createSong(), lines, board };
+}
+
+function isMeta(line: string): boolean {
+  return /^(tom|capo|capotraste|afina(?:c|ç)(?:a|ã)o)\b/i.test(line.trim());
+}
+
+function wordsOf(line: string): string[] {
+  return line.trim().split(/\s+/).filter(Boolean).map((word) => word.slice(0, 40));
+}
+
+function labelWords(line: string): string[] | null {
+  const parts = line.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0 || !parts.every((part) => /^\[.+\]$/.test(part))) return null;
+  return parts.map((part) => part.slice(1, -1).trim().slice(0, 40)).filter(Boolean);
+}
+
+function chordMarks(line: string): { name: string; col: number }[] | null {
+  const marks: { name: string; col: number }[] = [];
+  for (const match of line.matchAll(/\S+/g)) {
+    if (/^\[.+\]$/.test(match[0])) continue;
+    if (!isChordToken(match[0])) return null;
+    marks.push({ name: match[0], col: match.index ?? 0 });
+  }
+  return marks.length > 0 ? marks : null;
+}
+
+function alignChords(
+  marks: { name: string; col: number }[],
+  lyric: string,
+  remember: (name: string) => void,
+): Segment[] {
+  const found = [...lyric.matchAll(/\S+/g)].map((match) => ({
+    word: match[0].slice(0, 40),
+    start: match.index ?? 0,
+    chord: null as string | null,
+    at: 0,
+  }));
+  for (const mark of marks) {
+    const name = chordName(mark.name);
+    remember(name);
+    const inside = found.find((item) => mark.col >= item.start && mark.col < item.start + item.word.length);
+    const next = found.find((item) => item.start > mark.col);
+    const target = inside ?? next ?? found[found.length - 1];
+    if (!target || target.chord) continue;
+    target.chord = name;
+    target.at = clampAt(inside ? mark.col - target.start : 0, target.word.length);
+  }
+  return found.map(({ word, chord, at }) => ({ word, chord, at }));
+}
+
 export function placedChords(song: Song): PlacedChord[] {
   const placed: PlacedChord[] = [];
   for (const line of song.lines) {

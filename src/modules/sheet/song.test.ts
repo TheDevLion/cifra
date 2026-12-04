@@ -8,6 +8,7 @@ import {
   clearChord,
   createSong,
   loadLibrary,
+  importCifra,
   placeChord,
   placedChords,
   removeFromBoard,
@@ -87,6 +88,25 @@ test("a chord sticks to the letter you tap, including the middle of the word", (
   assert.equal(shorter.lines[0].segments[0].chord, "Am");
   assert.equal(shorter.lines[0].segments[0].at, 1);
   assert.equal(placeChord(mid, lineId, 0, "Am", 3).lines[0].segments[0].chord, null);
+});
+
+test("a pasted cifra puts each chord on the letter under it", () => {
+  const lyric = "casa grande";
+  const at = 4;
+  const column = lyric.indexOf("grande") + at;
+  const chordLine = `C${" ".repeat(column - 1)}G`;
+  const song = importCifra(`Tom: G\n[Refrão]\n${chordLine}\n${lyric}\nAm\neu vou`);
+  assert.ok(song);
+  assert.deepEqual(
+    song.lines.map((line) => line.segments.map((segment) => [segment.word, segment.chord, segment.at])),
+    [
+      [["Refrão", null, 0]],
+      [["casa", "C", 0], ["grande", "G", 4]],
+      [["eu", "Am", 0], ["vou", null, 0]],
+    ],
+  );
+  assert.deepEqual(song.board, ["C", "G", "Am"]);
+  assert.equal(importCifra("https://example.com/song"), null);
 });
 
 test("chosen chords stay on the board until removed", () => {

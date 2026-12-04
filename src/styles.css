@@ -413,6 +413,31 @@ h1.title { margin: 0; }
   animation: rise 180ms var(--ease);
 }
 .index .play { align-self: flex-start; }
+.paste-form { margin-top: 14px; }
+.paste {
+  display: block;
+  width: 100%;
+  min-height: 148px;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--paper-inset);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 14px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.ink-btn {
+  height: 44px;
+  margin-top: 4px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
 .index ul {
   list-style: none;
   margin: 18px 0 0;
@@ -457,6 +482,7 @@ h1.title { margin: 0; }
   .key:hover { background: #e7dcc8; }
   .key[aria-pressed="true"]:hover { background: var(--ink); }
   .play:hover { background: #732f0c; }
+  .ink-btn:hover { background: #1a120c; }
 }
 
 @media (min-width: 960px) {

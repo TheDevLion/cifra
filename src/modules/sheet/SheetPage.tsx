@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createGuitar, type Guitar } from "../audio/guitar.ts";
 import { CHORD_GROUPS, chordByName, chords, type ChordGroup } from "../../shared/chords.ts";
 import { Fretboard } from "./Fretboard.tsx";
@@ -6,6 +6,7 @@ import {
   addLine,
   addToBoard,
   addWords,
+  importCifra,
   placeChord,
   createSong,
   loadLibrary,
@@ -33,6 +34,9 @@ export function SheetPage() {
   const [shape, setShape] = useState<string | null>(null);
   const [group, setGroup] = useState<ChordGroup>("maiores");
   const [listOpen, setListOpen] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [paste, setPaste] = useState("");
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
   const guitar = useRef<Guitar | null>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const cifrasRef = useRef<HTMLButtonElement>(null);
@@ -93,6 +97,28 @@ export function SheetPage() {
     arm(name);
   }
 
+  function bringPaste(event: FormEvent) {
+    event.preventDefault();
+    if (/^https?:\/\//i.test(paste.trim())) {
+      setPasteNote("Cola o texto da cifra, não o link.");
+      return;
+    }
+    const next = importCifra(paste);
+    if (!next) {
+      setPasteNote("Não achei letra nessa cola.");
+      return;
+    }
+    commit({ songs: [...library.songs, next], currentId: next.id });
+    const first = next.board[0] ?? null;
+    setShape(first);
+    const found = first ? chordByName(first) : undefined;
+    if (found) setGroup(found.group);
+    setListOpen(false);
+    setPasting(false);
+    setPaste("");
+    setPasteNote(null);
+  }
+
   function freshSong() {
     const next = createSong();
     commit({ songs: [...library.songs, next], currentId: next.id });
@@ -146,6 +172,29 @@ export function SheetPage() {
             <Icon name="plus" />
             nova cifra
           </button>
+          {pasting ? (
+            <form className="paste-form" onSubmit={bringPaste}>
+              <label className="sr-only" htmlFor="paste-cifra">texto da cifra</label>
+              <textarea
+                id="paste-cifra"
+                className="paste"
+                value={paste}
+                placeholder={"G              D\nhoje eu vou embora"}
+                autoFocus
+                spellCheck={false}
+                onChange={(event) => {
+                  setPaste(event.target.value);
+                  setPasteNote(null);
+                }}
+              />
+              <p className="hint">{pasteNote ?? "Acorde na linha de cima, letra embaixo."}</p>
+              <button type="submit" className="ink-btn">trazer</button>
+            </form>
+          ) : (
+            <button type="button" className="text-btn" onClick={() => setPasting(true)}>
+              colar cifra
+            </button>
+          )}
           <ul>
             {library.songs.map((item) => (
               <li key={item.id}>
