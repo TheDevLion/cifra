@@ -233,11 +233,9 @@ export function SheetPage() {
               <p className="hint">{pasteNote ?? "Acorde na linha de cima, letra embaixo."}</p>
               <button type="submit" className="ink-btn">trazer</button>
             </form>
-          ) : (
-            <button type="button" className="text-btn" onClick={() => setPasting(true)}>
-              colar cifra
-            </button>
-          )}
+          ) : pasteNote ? (
+            <p className="hint">{pasteNote}</p>
+          ) : null}
           <ul>
             {library.songs.map((item) => (
               <li key={item.id}>
