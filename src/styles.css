@@ -403,38 +403,32 @@ button:disabled { cursor: default; transform: none; }
   box-shadow: none;
 }
 
-dialog.list {
-  width: min(420px, calc(100vw - 32px));
-  max-height: min(70dvh, 560px);
-  padding: 8px 12px 12px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow:
-    0 0 0 1px rgba(44, 33, 24, 0.08),
-    0 16px 50px rgba(28, 16, 8, 0.28);
+h1.title { margin: 0; }
+
+.index {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 16px 28px;
+  animation: rise 180ms var(--ease);
 }
-dialog.list::backdrop { background: rgba(44, 28, 16, 0.46); }
-.list-head, .list li {
+.index .play { align-self: flex-start; }
+.index ul {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+}
+.index li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
 }
-.list h2 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
-.list ul { list-style: none; margin: 4px 0 0; padding: 0; }
-.list-new { width: 100%; margin-top: 4px; }
 .song {
   flex: 1;
   min-width: 0;
-  min-height: 48px;
+  min-height: 56px;
+  padding: 6px 0;
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
@@ -442,7 +436,7 @@ dialog.list::backdrop { background: rgba(44, 28, 16, 0.46); }
   border: 0;
   background: transparent;
   font-family: var(--serif);
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 500;
 }
 .song[aria-current="true"] { color: var(--pick); }
@@ -502,8 +496,25 @@ dialog.list::backdrop { background: rgba(44, 28, 16, 0.46); }
     max-height: none;
     overflow: visible;
   }
+  .shell.is-index {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .shell.is-index .top,
+  .index {
+    width: min(560px, 100%);
+    margin-inline: auto;
+  }
+  .shell.is-index .top { grid-column: 1; padding-left: 0; padding-right: 0; }
+  .index { padding: 12px 0 40px; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   button:active { transform: none; }
+  .index { animation: none; }
 }

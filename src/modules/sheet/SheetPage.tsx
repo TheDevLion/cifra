@@ -34,13 +34,22 @@ export function SheetPage() {
   const [group, setGroup] = useState<ChordGroup>("maiores");
   const [listOpen, setListOpen] = useState(false);
   const guitar = useRef<Guitar | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const cifrasRef = useRef<HTMLButtonElement>(null);
+  const listWasOpen = useRef(false);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (listOpen && !dialog.open) dialog.showModal();
-    if (!listOpen && dialog.open) dialog.close();
+    if (!listOpen) {
+      if (listWasOpen.current) cifrasRef.current?.focus();
+      return;
+    }
+    listWasOpen.current = true;
+    backRef.current?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setListOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [listOpen]);
 
   if (!song) return null;
@@ -106,21 +115,67 @@ export function SheetPage() {
   const hasWords = song.lines.some((line) => line.segments.length > 0);
 
   return (
-    <div className="shell">
+    <div className={listOpen ? "shell is-index" : "shell"}>
       <header className="top">
-        <input
-          className="title"
-          aria-label="título"
-          placeholder="sem título"
-          value={song.title}
-          onChange={(event) => update((current) => setTitle(current, event.target.value))}
-        />
-        <button type="button" className="text-btn sheets" aria-label="cifras" onClick={() => setListOpen(true)}>
-          <Icon name="sheets" />
-          cifras
-        </button>
+        {listOpen ? (
+          <>
+            <button ref={backRef} type="button" className="icon-btn" aria-label="voltar" onClick={() => setListOpen(false)}>
+              <Icon name="back" />
+            </button>
+            <h1 className="title">Cifras</h1>
+          </>
+        ) : (
+          <>
+            <input
+              className="title"
+              aria-label="título"
+              placeholder="sem título"
+              value={song.title}
+              onChange={(event) => update((current) => setTitle(current, event.target.value))}
+            />
+            <button ref={cifrasRef} type="button" className="text-btn sheets" aria-label="cifras" onClick={() => setListOpen(true)}>
+              <Icon name="sheets" />
+              cifras
+            </button>
+          </>
+        )}
       </header>
-
+      {listOpen ? (
+        <main className="index">
+          <button type="button" className="play" onClick={freshSong}>
+            <Icon name="plus" />
+            nova cifra
+          </button>
+          <ul>
+            {library.songs.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="song"
+                  aria-current={item.id === song.id ? "true" : undefined}
+                  onClick={() => {
+                    commit({ ...library, currentId: item.id });
+                    setShape(null);
+                    setListOpen(false);
+                  }}
+                >
+                  {item.title.trim() || "sem título"}
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn danger"
+                  aria-label={`apagar ${item.title.trim() || "cifra"}`}
+                  onClick={() => deleteSong(item.id)}
+                >
+                  <Icon name="trash" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </main>
+      ) : null}
+      {listOpen ? null : (
+      <>
       <main className="sheet">
         <section className="stage" aria-label="área dos acordes">
           {song.board.length === 0 ? (
@@ -235,45 +290,8 @@ export function SheetPage() {
             ))}
         </div>
       </aside>
-
-      <dialog ref={dialogRef} className="list" onClose={() => setListOpen(false)}>
-        <header className="list-head">
-          <h2>Cifras</h2>
-          <button type="button" className="icon-btn" aria-label="fechar" onClick={() => setListOpen(false)}>
-            <Icon name="x" />
-          </button>
-        </header>
-        <button type="button" className="play list-new" onClick={freshSong}>
-          <Icon name="plus" />
-          nova cifra
-        </button>
-        <ul>
-          {library.songs.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className="song"
-                aria-current={item.id === song.id ? "true" : undefined}
-                onClick={() => {
-                  commit({ ...library, currentId: item.id });
-                  setShape(null);
-                  setListOpen(false);
-                }}
-              >
-                {item.title.trim() || "sem título"}
-              </button>
-              <button
-                type="button"
-                className="icon-btn danger"
-                aria-label={`apagar ${item.title.trim() || "cifra"}`}
-                onClick={() => deleteSong(item.id)}
-              >
-                <Icon name="trash" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </dialog>
+      </>
+      )}
     </div>
   );
 }
@@ -422,7 +440,7 @@ function LineRow({
   );
 }
 
-function Icon({ name }: { name: "sheets" | "plus" | "x" | "trash" }) {
+function Icon({ name }: { name: "sheets" | "plus" | "x" | "trash" | "back" }) {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       {name === "sheets" ? (
@@ -432,6 +450,7 @@ function Icon({ name }: { name: "sheets" | "plus" | "x" | "trash" }) {
           <path d="M7 12h5M7 15.5h5" />
         </>
       ) : null}
+      {name === "back" ? <path d="M15 6L8 12l7 6" /> : null}
       {name === "plus" ? <path d="M12 5v14M5 12h14" /> : null}
       {name === "x" ? <path d="M7 7l10 10M17 7L7 17" /> : null}
       {name === "trash" ? (
